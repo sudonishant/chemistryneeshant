@@ -52,6 +52,8 @@
     }
     setBrushThickness(size) { currentSize = parseInt(size, 10); }
     clearSketch() { clearCanvas(true); }
+    undo()       { undo(); }
+    redo()       { redo(); }
     exportPNG()  { return canvas ? canvas.toDataURL('image/png') : null; }
   }
 
@@ -195,8 +197,28 @@
   //  SAVE / LOAD (localStorage per chapter+page)
   // ─────────────────────────────────────────────
   function save(chId, pg) {
-    try { localStorage.setItem(`atomica_notes_ch${chId}_p${pg}`, canvas.toDataURL('image/png')); }
-    catch(e) { console.warn('save failed', e); }
+    const key = `atomica_notes_ch${chId}_p${pg}`;
+    let dataUrl = canvas.toDataURL('image/webp', 0.8);
+    if (!dataUrl || !dataUrl.startsWith('data:image/webp')) {
+      dataUrl = canvas.toDataURL('image/png');
+    }
+    try {
+      localStorage.setItem(key, dataUrl);
+    } catch (e) {
+      // Evict oldest atomica_notes_ entry on quota exhaustion and retry once
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('atomica_notes_') && k !== key) {
+            localStorage.removeItem(k);
+            break;
+          }
+        }
+        localStorage.setItem(key, dataUrl);
+      } catch (retryErr) {
+        console.warn('save failed (storage quota exceeded)', retryErr);
+      }
+    }
   }
 
   function load(chId, pg) {

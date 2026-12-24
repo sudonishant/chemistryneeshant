@@ -1,6 +1,6 @@
 /* ==========================================================================
    Atomica: NTA JEE Chemistry CBT Questions Bank
-   Hand-crafted, scientifically accurate MCQs for all 26 chapters
+   Hand-crafted, scientifically accurate MCQs for all 32 chapters
    ========================================================================== */
 
 const CHEMISTRY_QUESTIONS_DB = {};

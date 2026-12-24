@@ -21,6 +21,12 @@
   --accent-orange: #fb8c00; /* Real-life connections */
   --accent-purple: #7b1fa2; /* Concept maps */
   --accent-blue: #0288d1; /* Notes/annotations */
+  --atomic-teal: #00acc1;
+  --reaction-red: var(--accent-red);
+  --acid-green: var(--accent-green);
+  --copper-orange: var(--accent-orange);
+  --indicator-purple: var(--accent-purple);
+  --neutral-blue: var(--accent-blue);
   --highlighter-yellow: rgba(255, 241, 118, 0.5);
   
   /* Notebook Lines */
@@ -54,6 +60,12 @@
   --accent-orange: #ffd740;
   --accent-purple: #e040fb;
   --accent-blue: #40c4ff;
+  --atomic-teal: #26c6da;
+  --reaction-red: var(--accent-red);
+  --acid-green: var(--accent-green);
+  --copper-orange: var(--accent-orange);
+  --indicator-purple: var(--accent-purple);
+  --neutral-blue: var(--accent-blue);
   --highlighter-yellow: rgba(255, 235, 59, 0.2);
   
   --paper-line-color: rgba(255, 255, 255, 0.04);
@@ -77,6 +89,12 @@
   --accent-orange: #d35400;
   --accent-purple: #8e44ad;
   --accent-blue: #2980b9;
+  --atomic-teal: #16a085;
+  --reaction-red: var(--accent-red);
+  --acid-green: var(--accent-green);
+  --copper-orange: var(--accent-orange);
+  --indicator-purple: var(--accent-purple);
+  --neutral-blue: var(--accent-blue);
   --highlighter-yellow: rgba(241, 196, 15, 0.4);
   
   --paper-line-color: rgba(139, 69, 19, 0.08);

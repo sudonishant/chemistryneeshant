@@ -1134,7 +1134,7 @@ function renderSVGDiagram(chapterId, pageNum) {
           <path d="M 0 100 Q 120 85 240 100 L 240 120 L 0 120 Z" fill="rgba(67, 160, 71, 0.2)" stroke="var(--accent-green)" stroke-width="2" />
           <text x="120" y="113" font-size="9" fill="var(--accent-green)" text-anchor="middle" font-weight="bold">EARTH SURFACE</text>
           <path d="M 0 50 Q 120 35 240 50" fill="none" stroke="rgba(2, 136, 209, 0.4)" stroke-width="4" stroke-dasharray="5,4" />
-          <text x="120" y="32" font-size="9" fill="var(--accent-blue)" text-anchor="middle">Greenhouse Gas Layer ($CO_2, CH_4$)</text>
+          <text x="120" y="32" font-size="9" fill="var(--accent-blue)" text-anchor="middle">Greenhouse Gas Layer (CO<tspan dy="2" font-size="6.5">2</tspan><tspan dy="-2">, </tspan>CH<tspan dy="2" font-size="6.5">4</tspan><tspan dy="-2">)</tspan></text>
           <g>
             <line x1="20" y1="0" x2="60" y2="92" stroke="#ffff00" stroke-width="2" />
             <polygon points="56,92 62,94 59,87" fill="#ffff00" />
@@ -1426,7 +1426,7 @@ function renderSVGDiagram(chapterId, pageNum) {
           <line x1="132" y1="60" x2="155" y2="60" stroke="var(--text-color)" stroke-width="2">
             <animate attributeName="opacity" values="1;0;1" dur="4s" repeatCount="indefinite" />
           </line>
-          <text x="120" y="112" font-size="9" fill="var(--text-color)" text-anchor="middle" font-weight="bold">S_N2 Nucleophilic Substitution Mechanism</text>
+          <text x="120" y="112" font-size="9" fill="var(--text-color)" text-anchor="middle" font-weight="bold">S<tspan dy="2" font-size="6.5">N</tspan><tspan dy="-2">2 Nucleophilic Substitution Mechanism</tspan></text>
         </svg>
       `;
       break;
@@ -1692,21 +1692,22 @@ window.launchSimulation = function(sim, chId, pageNum) {
     const runBtn = document.getElementById("sim-run-btn");
     const resetBtn = document.getElementById("sim-reset-btn");
     
+    runBtn.innerHTML = '<i class="fas fa-play"></i> Run Simulation';
+    if (VirtualLabs.activeLab && VirtualLabs.activeLab.isDropping !== undefined && VirtualLabs.activeLab.isDropping) {
+      runBtn.innerHTML = '<i class="fas fa-pause"></i> Stop Stream';
+    }
+
     runBtn.onclick = () => {
       if (VirtualLabs.activeLab) {
-        if (VirtualLabs.activeLab.isDropping !== undefined) {
-          VirtualLabs.activeLab.isDropping = !VirtualLabs.activeLab.isDropping;
-          runBtn.innerHTML = VirtualLabs.activeLab.isDropping ? '<i class="fas fa-pause"></i> Stop Stream' : '<i class="fas fa-play"></i> Run Simulation';
-        }
+        const isRunning = VirtualLabs.toggleRun();
+        runBtn.innerHTML = isRunning ? '<i class="fas fa-pause"></i> Pause' : '<i class="fas fa-play"></i> Run Simulation';
       }
     };
     
     resetBtn.onclick = () => {
-      if (VirtualLabs.activeLab && VirtualLabs.activeLab.init) {
-        VirtualLabs.activeLab.volBase = 0.0;
-        VirtualLabs.activeLab.isDropping = false;
+      if (VirtualLabs.activeLab) {
+        VirtualLabs.resetActiveLab();
         runBtn.innerHTML = '<i class="fas fa-play"></i> Run Simulation';
-        VirtualLabs.activeLab.updateChemicalPH();
       }
     };
   } else {
@@ -1782,7 +1783,10 @@ document.getElementById("close-cbt-mode-btn").onclick = () => {
   document.getElementById("cbt-mode-selector").classList.remove("active");
 };
 
+let cbtCurrentMode = "full";
+
 function startCbtSession(mode) {
+  cbtCurrentMode = mode || "full";
   const ch = window.CHEMISTRY_CHAPTERS.find(c => c.id === currentChapterId);
   if (!ch) return;
 
@@ -1790,6 +1794,14 @@ function startCbtSession(mode) {
   if (mode === "page") {
     // Grab the first 2 questions representing the active section
     questions = questions.slice(0, 2);
+  } else if (mode === "topic") {
+    const topics = [...new Set(questions.map(q => q.tag).filter(Boolean))];
+    if (topics.length > 1) {
+      const targetTag = topics[Math.min(currentBookPage - 1, topics.length - 1)] || topics[0];
+      questions = questions.filter(q => q.tag === targetTag);
+    } else if (questions.length > 2) {
+      questions = questions.slice(0, Math.ceil(questions.length / 2));
+    }
   }
   
   if (questions.length === 0) {
@@ -2156,8 +2168,10 @@ function submitCbtTest() {
 function saveQuizTelemetry(score, totalCount, attempted) {
   const history = JSON.parse(safeStorage.getItem('atomica-cbt-history') || '[]');
   const ch = window.CHEMISTRY_CHAPTERS.find(c => c.id === currentChapterId);
+  const modeLabel = cbtCurrentMode === "page" ? "Page-Specific" : cbtCurrentMode === "topic" ? "Topic-Wise" : "Full Chapter";
   history.push({
     chapterTitle: ch.title,
+    mode: modeLabel,
     score: score,
     total: totalCount * 4,
     date: new Date().toLocaleDateString()
@@ -2254,12 +2268,25 @@ window.triggerAnalyticsDashboard = function() {
   } else {
     history.forEach(item => {
       const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td><strong>${item.chapterTitle}</strong></td>
-        <td>Full Chapter</td>
-        <td><strong style="color:var(--accent-blue)">${item.score}/${item.total}</strong></td>
-        <td>${item.date}</td>
-      `;
+
+      const tdTitle = document.createElement("td");
+      const strongTitle = document.createElement("strong");
+      strongTitle.textContent = String(item.chapterTitle ?? "");
+      tdTitle.appendChild(strongTitle);
+
+      const tdMode = document.createElement("td");
+      tdMode.textContent = String(item.mode || "Full Chapter");
+
+      const tdScore = document.createElement("td");
+      const strongScore = document.createElement("strong");
+      strongScore.style.color = "var(--accent-blue)";
+      strongScore.textContent = `${Number(item.score) || 0}/${Number(item.total) || 0}`;
+      tdScore.appendChild(strongScore);
+
+      const tdDate = document.createElement("td");
+      tdDate.textContent = String(item.date ?? "");
+
+      tr.append(tdTitle, tdMode, tdScore, tdDate);
       tableBody.appendChild(tr);
     });
   }
@@ -2292,9 +2319,10 @@ window.triggerAnalyticsDashboard = function() {
   });
 
   // Calculate completion percentage
-  const pct = Math.round((completedList.length / CHAPTERS.length) * 100);
+  const totalChapters = window.CHEMISTRY_CHAPTERS.length || 1;
+  const pct = Math.round((completedList.length / totalChapters) * 100);
   document.getElementById("stats-completion").textContent = `${pct}%`;
-  document.getElementById("stats-read-chapters").textContent = `${completedList.length} of ${CHAPTERS.length} Chapters`;
+  document.getElementById("stats-read-chapters").textContent = `${completedList.length} of ${totalChapters} Chapters`;
   document.getElementById("stats-tests-count").textContent = history.length;
 
   let avgPercent = 0;
@@ -2435,6 +2463,10 @@ document.getElementById("print-formula-sheet-btn").onclick = () => {
   `;
 
   const pWindow = window.open("", "_blank");
+  if (!pWindow) {
+    alert("Popup blocked! Please allow popups for this site to print the formula sheet.");
+    return;
+  }
   pWindow.document.write(printHtml);
   pWindow.document.close();
 };
@@ -2593,9 +2625,8 @@ document.getElementById("btn-size-fullscreen").onclick = () => {
   setTimeout(() => resizeScratchpadCanvas(), 50);
 };
 
-// Scratchpad controls are now handled by the AtomicaSketchpad engine's built-in toolbar
-// Legacy buttons (color/erase/save) kept for backward compatibility but toolbar is auto-generated
-document.getElementById("scratchpad-erase-btn") && (document.getElementById("scratchpad-erase-btn").onclick = () => {});
+// Scratchpad toolbar is generated by AtomicaSketchpad (initAtomicaScratchpad)
+// Legacy save button in header remains active
 document.getElementById("scratchpad-save-btn") && (document.getElementById("scratchpad-save-btn").onclick = () => {
   const sc = document.getElementById('scratchpad-canvas');
   if (!sc) return;
@@ -2704,7 +2735,7 @@ function setupEventListeners() {
   document.getElementById('next-page-btn').onclick = () => {
     if (currentBookPage < 2200) {
       loadChapterPage(currentChapterId, currentBookPage + 1);
-    } else if (currentChapterId < CHAPTERS.length) {
+    } else if (currentChapterId < window.CHEMISTRY_CHAPTERS.length) {
       loadChapter(currentChapterId + 1);
     }
   };
@@ -2814,12 +2845,22 @@ function setupEventListeners() {
 
   // Keyboard shortcuts: Ctrl+Z = Undo, Ctrl+Y / Ctrl+Shift+Z = Redo for notes canvas
   document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) {
+      return;
+    }
+    const notesTabCanvas = document.getElementById('notes-tab-canvas');
+    const isCanvasActive = notesTabCanvas && !notesTabCanvas.classList.contains('hidden');
+    if (!isCanvasActive || !sketchpad) return;
+
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
-      if (e.key === 'z' && !e.shiftKey) {
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) {
         e.preventDefault();
-        if (sketchpad && typeof sketchpad.clearSketch !== 'undefined') {
-          // undo not exposed via public API but engine handles internally via strokes
-        }
+        if (typeof sketchpad.undo === 'function') sketchpad.undo();
+      } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
+        e.preventDefault();
+        if (typeof sketchpad.redo === 'function') sketchpad.redo();
       }
     }
   });

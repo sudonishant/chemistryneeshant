@@ -2,9 +2,20 @@
    Atomica: Virtual Laboratories Engine
    ========================================================================== */
 
+function resolveCssColor(tokenOrColor, fallback = "#00acc1") {
+  if (!tokenOrColor || typeof tokenOrColor !== "string") return fallback;
+  const match = tokenOrColor.match(/^var\((--[a-zA-Z0-9_-]+)\)$/);
+  if (!match) return tokenOrColor;
+  if (typeof document === "undefined" || !document.documentElement) return fallback;
+  const target = document.body || document.documentElement;
+  const val = getComputedStyle(target).getPropertyValue(match[1]).trim();
+  return val || getComputedStyle(document.documentElement).getPropertyValue(match[1]).trim() || fallback;
+}
+
 const VirtualLabs = {
   activeAnimationId: null,
   activeLab: null,
+  isPaused: false,
 
   // General visual cleanup
   cleanupActiveLab() {
@@ -16,6 +27,26 @@ const VirtualLabs = {
       this.activeLab.destroy();
     }
     this.activeLab = null;
+    this.isPaused = false;
+  },
+
+  toggleRun() {
+    if (!this.activeLab) return false;
+    if (typeof this.activeLab.toggleRun === "function") {
+      return this.activeLab.toggleRun();
+    }
+    this.isPaused = !this.isPaused;
+    return !this.isPaused;
+  },
+
+  resetActiveLab() {
+    if (!this.activeLab) return;
+    this.isPaused = false;
+    if (typeof this.activeLab.reset === "function") {
+      this.activeLab.reset();
+    } else if (typeof this.activeLab.init === "function") {
+      this.activeLab.init();
+    }
   },
 
   // Launcher entrypoint
@@ -81,11 +112,14 @@ const VirtualLabs = {
     }
     
     this.activeLab.init();
+    this.isPaused = false;
     
     // Launch standard render tick loop
     const tick = (timestamp) => {
       if (this.activeLab) {
-        this.activeLab.render();
+        if (!this.isPaused) {
+          this.activeLab.render();
+        }
         this.activeAnimationId = requestAnimationFrame(tick);
       }
     };
@@ -111,6 +145,17 @@ class AcidBaseTitrationLab {
     this.pH = 1.0;
     
     this.solver = new TitrationCurveVisualizer(canvas);
+  }
+
+  toggleRun() {
+    this.isDropping = !this.isDropping;
+    return this.isDropping;
+  }
+
+  reset() {
+    this.volBase = 0.0;
+    this.isDropping = false;
+    this.updateChemicalPH();
   }
   
   init() {
@@ -293,7 +338,7 @@ class AcidBaseTitrationLab {
     ctx.lineTo(130, 185);
     ctx.stroke();
     // Tap nozzle
-    ctx.fillStyle = this.isDropping ? "var(--reaction-red)" : "var(--acid-green)";
+    ctx.fillStyle = this.isDropping ? resolveCssColor("var(--reaction-red)") : resolveCssColor("var(--acid-green)");
     ctx.fillRect(126, 170, 8, 4);
     
     // Droplet animation
@@ -355,7 +400,7 @@ class AcidBaseTitrationLab {
     ctx.fillText("Vol NaOH added (mL)", 100, 318);
     
     // Draw sigmoid pH curve
-    ctx.strokeStyle = "var(--atomic-teal)";
+    ctx.strokeStyle = resolveCssColor("var(--atomic-teal)");
     ctx.lineWidth = 3;
     ctx.beginPath();
     for (let ml = 0; ml <= 50; ml += 0.5) {
@@ -370,7 +415,7 @@ class AcidBaseTitrationLab {
     // Glowing tracker node representing the current volume
     const currentGx = (this.volBase / 50) * 360;
     const currentGy = 300 - (this.pH / 14) * 300;
-    ctx.fillStyle = "var(--reaction-red)";
+    ctx.fillStyle = resolveCssColor("var(--reaction-red)");
     ctx.beginPath();
     ctx.arc(currentGx, currentGy, 6, 0, Math.PI * 2);
     ctx.fill();
@@ -514,12 +559,12 @@ class BohrSpectroscopyLab {
     ctx.fillRect(0, 0, w, h);
     
     // Draw Rutherford orbital center nucleus
-    ctx.fillStyle = "var(--reaction-red)";
+    ctx.fillStyle = resolveCssColor("var(--reaction-red)");
     ctx.beginPath();
     ctx.arc(180, 220, 10, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 10;
-    ctx.shadowColor = "var(--reaction-red)";
+    ctx.shadowColor = resolveCssColor("var(--reaction-red)");
     
     // Draw concentric orbits (n=1 to n=5)
     ctx.shadowBlur = 0;
@@ -538,12 +583,12 @@ class BohrSpectroscopyLab {
     const ex = 180 + Math.cos(this.electronAngle) * eRadius;
     const ey = 220 + Math.sin(this.electronAngle) * eRadius;
     
-    ctx.fillStyle = "var(--atomic-teal)";
+    ctx.fillStyle = resolveCssColor("var(--atomic-teal)");
     ctx.beginPath();
     ctx.arc(ex, ey, 6, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 8;
-    ctx.shadowColor = "var(--atomic-teal)";
+    ctx.shadowColor = resolveCssColor("var(--atomic-teal)");
     
     ctx.shadowBlur = 0; // Reset
     
@@ -789,7 +834,7 @@ class GasChamberLab {
       }
       
       // Render particles as glowing atoms
-      ctx.fillStyle = "var(--atomic-teal)";
+      ctx.fillStyle = resolveCssColor("var(--atomic-teal)");
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
@@ -827,7 +872,7 @@ class GasChamberLab {
     ctx.fillText("Volume (L)", 120, 256);
     
     // Draw Ideal PV curve in blue
-    ctx.strokeStyle = "var(--atomic-teal)";
+    ctx.strokeStyle = resolveCssColor("var(--atomic-teal)");
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     for (let v = 1.0; v <= 6.0; v += 0.1) {
@@ -841,7 +886,7 @@ class GasChamberLab {
     ctx.stroke();
     
     // Draw Real van der Waals PV curve in red
-    ctx.strokeStyle = "var(--reaction-red)";
+    ctx.strokeStyle = resolveCssColor("var(--reaction-red)");
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     for (let v = 1.0; v <= 6.0; v += 0.1) {
@@ -854,12 +899,12 @@ class GasChamberLab {
     ctx.stroke();
     
     // Current operating points
-    ctx.fillStyle = "var(--atomic-teal)";
+    ctx.fillStyle = resolveCssColor("var(--atomic-teal)");
     ctx.beginPath();
     ctx.arc(((this.volume - 1.0) / 5.0) * 300, 240 - (P_ideal / 30.0) * 240, 5, 0, Math.PI * 2);
     ctx.fill();
     
-    ctx.fillStyle = "var(--reaction-red)";
+    ctx.fillStyle = resolveCssColor("var(--reaction-red)");
     ctx.beginPath();
     ctx.arc(((this.volume - 1.0) / 5.0) * 300, 240 - (Math.max(0, P_real) / 30.0) * 240, 5, 0, Math.PI * 2);
     ctx.fill();
@@ -1002,7 +1047,7 @@ class RutherfordScatteringLab {
       ctx.stroke();
       
       // Draw alpha sphere
-      ctx.fillStyle = "var(--atomic-teal)";
+      ctx.fillStyle = resolveCssColor("var(--atomic-teal)");
       ctx.beginPath();
       ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
       ctx.fill();
@@ -1127,8 +1172,8 @@ class KineticsCollisionLab {
       // Draw particle
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      if (p.type === "A") ctx.fillStyle = "var(--neutral-blue)"; // Blue A
-      else if (p.type === "B") ctx.fillStyle = "var(--reaction-red)";  // Red B
+      if (p.type === "A") ctx.fillStyle = resolveCssColor("var(--neutral-blue)"); // Blue A
+      else if (p.type === "B") ctx.fillStyle = resolveCssColor("var(--reaction-red)");  // Red B
       else {
         // Shaded golden product sphere
         const grad = ctx.createRadialGradient(p.x - 2, p.y - 2, 1, p.x, p.y, p.r);
@@ -1215,7 +1260,7 @@ class KineticsCollisionLab {
     ctx.fillText("Reaction Duration (t)", 90, 246);
     
     // Plot reactants decay line (Blue)
-    ctx.strokeStyle = "var(--atomic-teal)";
+    ctx.strokeStyle = resolveCssColor("var(--atomic-teal)");
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     this.timeSeries.forEach((pt, idx) => {
@@ -1227,7 +1272,7 @@ class KineticsCollisionLab {
     ctx.stroke();
     
     // Plot products growth line (Gold)
-    ctx.strokeStyle = "var(--copper-orange)";
+    ctx.strokeStyle = resolveCssColor("var(--copper-orange)");
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     this.timeSeries.forEach((pt, idx) => {
@@ -1362,7 +1407,7 @@ class LeChatelierLab {
     const numDrawNH3 = Math.round(this.NH3 * 2.5);
     
     // Nitrogen atoms (large teal doublets)
-    ctx.fillStyle = "var(--atomic-teal)";
+    ctx.fillStyle = resolveCssColor("var(--atomic-teal)");
     for (let i = 0; i < numDrawN2; i++) {
       const rx = 20 + (Math.sin(i * 45) * 0.5 + 0.5) * 220;
       const ry = 20 + (Math.cos(i * 12) * 0.5 + 0.5) * 210;
@@ -1383,7 +1428,7 @@ class LeChatelierLab {
     }
     
     // Ammonia molecules (triangular clusters)
-    ctx.fillStyle = "var(--indicator-purple)";
+    ctx.fillStyle = resolveCssColor("var(--indicator-purple)");
     for (let i = 0; i < numDrawNH3; i++) {
       const rx = 20 + (Math.sin(i * 59) * 0.5 + 0.5) * 220;
       const ry = 20 + (Math.cos(i * 72) * 0.5 + 0.5) * 210;
@@ -1413,7 +1458,7 @@ class LeChatelierLab {
     
     // N2 Bar
     const hN2 = (this.N2 / maxMoles) * maxBarH;
-    ctx.fillStyle = "var(--atomic-teal)";
+    ctx.fillStyle = resolveCssColor("var(--atomic-teal)");
     ctx.fillRect(20, 200 - hN2, barW, hN2);
     ctx.fillText("N₂", 35, 220);
     ctx.fillText(this.N2.toFixed(1), 32, 190 - hN2);
@@ -1427,7 +1472,7 @@ class LeChatelierLab {
     
     // NH3 Bar
     const hNH3 = (this.NH3 / maxMoles) * maxBarH;
-    ctx.fillStyle = "var(--indicator-purple)";
+    ctx.fillStyle = resolveCssColor("var(--indicator-purple)");
     ctx.fillRect(180, 200 - hNH3, barW, hNH3);
     ctx.fillText("NH₃", 192, 220);
     ctx.fillText(this.NH3.toFixed(1), 192, 190 - hNH3);
@@ -1922,7 +1967,7 @@ class StandalonePlotterLab {
         }
       }
       
-      this.plotter.plotLine(points, "var(--atomic-teal)", 4.5);
+      this.plotter.plotLine(points, resolveCssColor("var(--atomic-teal)"), 4.5);
       
     } else if (this.mode === "molecule_viewer") {
       this.molecular.render();
@@ -1973,7 +2018,7 @@ class StandalonePlotterLab {
       ctx.fillRect(w/2 + 20, h - 210, 100, 6);
       
       // Draw masses
-      ctx.fillStyle = "var(--reaction-red)";
+      ctx.fillStyle = resolveCssColor("var(--reaction-red)");
       const numCylsLeft = Math.ceil(leftWeight);
       for (let i = 0; i < numCylsLeft; i++) {
         const row = Math.floor(i / 5);
@@ -1981,7 +2026,7 @@ class StandalonePlotterLab {
         ctx.fillRect(w/2 - 110 + col * 18, h - 225 - row * 16, 14, 12);
       }
       
-      ctx.fillStyle = "var(--accent-blue)";
+      ctx.fillStyle = resolveCssColor("var(--accent-blue)");
       const numCylsRight = Math.ceil(rightWeight);
       for (let i = 0; i < numCylsRight; i++) {
         const row = Math.floor(i / 5);
@@ -2487,7 +2532,7 @@ class GalvanicCellLab {
     ctx.font = "bold 13px 'Outfit'";
     ctx.fillText("Zn (−)", lx + bw/2, ly - 38);
     // ANODE label
-    ctx.fillStyle = "var(--reaction-red)";
+    ctx.fillStyle = resolveCssColor("var(--reaction-red)");
     ctx.font = "11px 'JetBrains Mono'";
     ctx.fillText("ANODE", lx + bw/2, ly - 52);
     // Dissolution particles (Zn2+ leaving)
@@ -2525,7 +2570,7 @@ class GalvanicCellLab {
     ctx.font = "bold 13px 'Outfit'";
     ctx.fillText("Cu (+)", rx + bw/2, ry - 38);
     // CATHODE label
-    ctx.fillStyle = "var(--atomic-teal)";
+    ctx.fillStyle = resolveCssColor("var(--atomic-teal)");
     ctx.font = "11px 'JetBrains Mono'";
     ctx.fillText("CATHODE", rx + bw/2, ry - 52);
     // Cu deposition particles
@@ -2822,7 +2867,7 @@ class BeerLambertLab {
 
     // Line
     const maxA = this.molarExtinction * 1.0 * this.pathlength;
-    ctx.strokeStyle = "var(--atomic-teal)";
+    ctx.strokeStyle = resolveCssColor("var(--atomic-teal)");
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     for (let c = 0; c <= 1.0; c += 0.05) {
@@ -2837,7 +2882,7 @@ class BeerLambertLab {
     // Current sample point
     const sampleX = (this.concentration / 1.0) * graphW;
     const sampleY = graphH - (A / Math.max(maxA, 1)) * graphH;
-    ctx.fillStyle = "var(--reaction-red)";
+    ctx.fillStyle = resolveCssColor("var(--reaction-red)");
     ctx.beginPath();
     ctx.arc(Math.min(graphW, sampleX), Math.max(0, sampleY), 7, 0, Math.PI * 2);
     ctx.fill();

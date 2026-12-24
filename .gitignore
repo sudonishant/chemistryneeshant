@@ -1,0 +1,19 @@
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Node / temporary artifacts
+node_modules/
+npm-debug.log*
+*.tmp
+*.bak

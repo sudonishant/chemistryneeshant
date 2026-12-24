@@ -1,6 +1,6 @@
 /* ==========================================================================
    Atomica: Comprehensive Chemistry Formula Reference Database
-   Covers all 26 JEE chapters — Physical, Inorganic & Organic Chemistry
+   Covers all 32 JEE chapters — Physical, Inorganic & Organic Chemistry
    ========================================================================== */
 
 const FORMULA_DATABASE = [
